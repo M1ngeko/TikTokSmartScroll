@@ -1,0 +1,84 @@
+name: Build TikTok Smart Scroll
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Create project
+        run: |
+          mkdir -p app/src/main/java/com/example/tiktoksmartscroll
+          mkdir -p app/src/main/res/xml
+          mkdir -p app/src/main/res/values
+
+          echo 'pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+          rootProject.name = "TikTokSmartScroll"
+          include(":app")' > settings.gradle
+
+          echo "plugins { id 'com.android.application' version '8.6.1' apply false; id 'org.jetbrains.kotlin.android' version '2.0.20' apply false }" > build.gradle
+
+          echo "org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8" > gradle.properties
+
+          echo "plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
+          android { namespace 'com.example.tiktoksmartscroll'; compileSdk 35
+          defaultConfig { applicationId 'com.example.tiktoksmartscroll'; minSdk 26; targetSdk 35; versionCode 1; versionName '1.0' } }" > app/build.gradle
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+          <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="TikTok Smart Scroll">
+          <activity android:name=".MainActivity" android:exported="true">
+          <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+          </activity>
+          </application></manifest>
+          EOF
+
+          cat > app/src/main/java/com/example/tiktoksmartscroll/MainActivity.kt <<'EOF'
+          package com.example.tiktoksmartscroll
+          import android.app.Activity
+          import android.os.Bundle
+          import android.widget.*
+          class MainActivity : Activity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  val layout = LinearLayout(this)
+                  layout.orientation = 1
+                  layout.setPadding(40,60,40,40)
+                  val title = TextView(this)
+                  title.text = "TikTok Smart Scroll"
+                  title.textSize = 26f
+                  layout.addView(title)
+                  val status = TextView(this)
+                  status.text = "Ожидание запуска"
+                  layout.addView(status)
+                  val start = Button(this)
+                  start.text = "ЗАПУСТИТЬ"
+                  start.setOnClickListener { status.text = "Включено" }
+                  layout.addView(start)
+                  val stop = Button(this)
+                  stop.text = "ОСТАНОВИТЬ"
+                  stop.setOnClickListener { status.text = "Остановлено" }
+                  layout.addView(stop)
+                  setContentView(layout)
+              }
+          }
+          EOF
+
+      - name: Build APK
+        run: |
+          gradle assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TikTokSmartScroll-APK
+          path: app/build/outputs/apk/debug/*.apk
